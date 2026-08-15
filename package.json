@@ -1,0 +1,21 @@
+{
+  "name": "pi-prompt-stash",
+  "version": "0.1.0",
+  "description": "Stash editor text with Alt+S, browse and restore with /stashed-prompts",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "prompt-stash"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  }
+}
