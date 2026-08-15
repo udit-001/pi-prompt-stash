@@ -1,5 +1,7 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { DynamicBorder } from "@earendil-works/pi-coding-agent";
+import { join } from "node:path";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { DynamicBorder, getAgentDir } from "@earendil-works/pi-coding-agent";
+import { createJournalStashStore, type StashItem, type StashStore } from "./stash-store.ts";
 import {
 	Container,
 	fuzzyFilter,
@@ -12,19 +14,6 @@ import {
 	visibleWidth,
 	type SelectItem,
 } from "@earendil-works/pi-tui";
-
-type StashItem = {
-	id: string;
-	text: string;
-	createdAt: number;
-};
-
-type StashSnapshot = {
-	version: 1;
-	items: StashItem[];
-};
-
-const CUSTOM_TYPE = "prompt-stash";
 
 const naturalRelativeTime = (timestamp: number): string => {
 	const now = Date.now();
@@ -70,6 +59,10 @@ class StashSelectList {
 	replaceItems(items: SelectItem[]): void {
 		this.items = items;
 		this.selectedIndex = 0;
+	}
+
+	invalidate(): void {
+		// Renders fresh every frame; there is nothing cached to clear.
 	}
 
 	render(width: number): string[] {
@@ -132,7 +125,7 @@ class StashSelectList {
 }
 
 const showActionSelector = async (
-	ctx: any,
+	ctx: ExtensionContext,
 ): Promise<"restore_keep" | "restore_delete" | "view" | "delete" | null> => {
 	const actions: SelectItem[] = [
 		{ value: "restore_keep", label: "Restore (keep stash)" },
@@ -180,13 +173,12 @@ const viewStash = async (ctx: any, text: string): Promise<void> => {
 	await ctx.ui.editor("Stash (read-only)", text);
 };
 
-export default function (pi: ExtensionAPI) {
-	let items: StashItem[] = [];
+export default function (pi: ExtensionAPI, storeArg?: StashStore) {
+	const cwdOf = (ctx: any): string => (typeof ctx?.cwd === "string" ? ctx.cwd : process.cwd());
 
-	const saveSnapshot = () => {
-		const snapshot: StashSnapshot = { version: 1, items };
-		pi.appendEntry(CUSTOM_TYPE, snapshot);
-	};
+	const store: StashStore = storeArg ?? createJournalStashStore(join(getAgentDir(), "prompt-stash"));
+
+	let items: StashItem[] = [];
 
 	const updateStatus = (ctx: any) => {
 		if (!ctx?.hasUI) return;
@@ -196,17 +188,10 @@ export default function (pi: ExtensionAPI) {
 		);
 	};
 
-	// Restore state on session load (/resume) and /reload
+	// Load stashes for this project on every session start (fresh, /resume,
+	// /reload). The store keys by git root, so every monorepo subdir shares.
 	pi.on("session_start", async (_event, ctx) => {
-		items = [];
-		for (const entry of ctx.sessionManager.getEntries()) {
-			if (entry.type === "custom" && entry.customType === CUSTOM_TYPE) {
-				const data = entry.data as Partial<StashSnapshot> | undefined;
-				if (data?.version === 1 && Array.isArray((data as any).items)) {
-					items = (data as any).items as StashItem[];
-				}
-			}
-		}
+		items = store.load(cwdOf(ctx));
 		updateStatus(ctx);
 	});
 
@@ -218,15 +203,7 @@ export default function (pi: ExtensionAPI) {
 			return;
 		}
 
-		items = [
-			{
-				id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-				text,
-				createdAt: Date.now(),
-			},
-			...items,
-		];
-		saveSnapshot();
+		items = [store.add(cwdOf(ctx), text), ...items];
 
 		ctx.ui.setEditorText("");
 		updateStatus(ctx);
@@ -360,15 +337,15 @@ export default function (pi: ExtensionAPI) {
 				}
 
 				if (action === "delete") {
-					items.splice(index, 1);
-					saveSnapshot();
+					store.remove(cwdOf(ctx), selected.id);
+					items = items.filter((it) => it.id !== selected.id);
 					updateStatus(ctx);
 					ctx.ui.notify("Deleted stashed prompt.", "info");
 					return;
 				}
 
-				items.splice(index, 1);
-				saveSnapshot();
+				store.remove(cwdOf(ctx), selected.id);
+				items = items.filter((it) => it.id !== selected.id);
 				ctx.ui.setEditorText(selected.text);
 				updateStatus(ctx);
 				ctx.ui.notify(`Restored stashed prompt (deleted). (${items.length} remaining)`, "info");

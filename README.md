@@ -13,7 +13,7 @@ pi install git:github.com/udit-001/pi-prompt-stash
 - `Alt+S` — stash current editor text (clears the editor)
 - `/stashed-prompts` — browse stashes: filter, view, restore (keep or delete), delete
 
-Stashes persist within a session — `/resume` restores them.
+Stashes survive pi restarts and new sessions. They are scoped per project (git repo root), stored under `~/.pi/agent/prompt-stash/`. Manual delete only.
 
 ## License
 
