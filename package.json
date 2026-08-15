@@ -1,7 +1,7 @@
 {
   "name": "pi-prompt-stash",
   "version": "0.1.0",
-  "description": "Stash editor text in pi \u2014 Alt+S to stash, /stashed-prompts to browse",
+  "description": "Stash editor text in pi",
   "type": "module",
   "license": "MIT",
   "keywords": [
