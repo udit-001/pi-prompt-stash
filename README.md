@@ -1,6 +1,6 @@
 # pi-prompt-stash
 
-Stash editor text in [pi](https://github.com/earendil-works/pi-coding-agent). Browse, restore, or delete later.
+Stash editor text in [pi](https://github.com/earendil-works/pi-coding-agent) with one keystroke -- free the editor without losing a word, then browse, restore, or delete it later.
 
 ## Install
 
